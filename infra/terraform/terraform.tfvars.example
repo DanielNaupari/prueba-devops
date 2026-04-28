@@ -1,0 +1,19 @@
+# Copia a terraform.tfvars (no versionar) y rellena valores reales.
+# cp terraform.tfvars.example terraform.tfvars
+
+aws_region   = "us-east-1"
+project_name = "devops-ms"
+environment  = "staging"
+
+# Imagen publicada en ECR (build/push desde CI o local)
+container_image = "123456789012.dkr.ecr.us-east-1.amazonaws.com/devops-ms:latest"
+
+# Mínimo 2 tareas para cumplir balanceo entre nodos
+desired_count = 2
+
+# Secreto HS256 (misma clave que uses al generar el JWT del cURL). No subas el valor real al repo.
+jwt_secret = "CHANGE_ME_USE_A_LONG_RANDOM_SECRET_IN_PRACTICE"
+
+# WAF regional existente (opcional)
+# enable_waf      = true
+# waf_web_acl_arn = "arn:aws:wafv2:us-east-1:123456789012:regional/webacl/..."

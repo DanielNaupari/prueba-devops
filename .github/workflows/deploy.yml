@@ -1,0 +1,59 @@
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Nombre lógico del entorno (staging|production)"
+        required: true
+        default: staging
+      image_tag:
+        description: "Tag de imagen a desplegar (ej. v0.1.0)"
+        required: false
+        default: latest
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform-apply:
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: terraform-deploy
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Export TF variables (no sensibles)
+        run: |
+          echo "TF_VAR_aws_region=${AWS_REGION:-us-east-1}" >> "$GITHUB_ENV"
+          echo "TF_VAR_project_name=${PROJECT_NAME:-devops-ms}" >> "$GITHUB_ENV"
+          echo "TF_VAR_environment=${ENVIRONMENT:-production}" >> "$GITHUB_ENV"
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          PROJECT_NAME: ${{ vars.TF_VAR_PROJECT_NAME }}
+          ENVIRONMENT: ${{ vars.TF_VAR_ENVIRONMENT }}
+
+      - name: Configurar credenciales AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.TF_VAR_aws_region }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform init
+        working-directory: infra/terraform
+        run: terraform init -input=false
+
+      - name: Terraform apply
+        working-directory: infra/terraform
+        env:
+          TF_VAR_jwt_secret: ${{ secrets.TF_VAR_JWT_SECRET }}
+          TF_VAR_container_image: ${{ secrets.TF_VAR_CONTAINER_IMAGE }}
+        run: terraform apply -auto-approve -input=false
